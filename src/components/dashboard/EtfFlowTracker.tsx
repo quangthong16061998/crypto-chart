@@ -16,11 +16,28 @@ import {
   AlertTriangle,
   ExternalLink,
   Calendar,
+  CalendarDays,
+  CalendarRange,
   CheckCircle2,
   Activity,
+  BarChart3,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ReferenceLine,
+  Cell,
+} from 'recharts';
 import { getTokenLogoUrl } from '@/config/tokenLogos';
 import { formatCryptoPrice } from '@/lib/priceFormatter';
+import { useTheme } from '@/components/ThemeProvider';
+
+export type EtfPeriodType = 'day' | 'week' | 'month';
 
 export interface EtfFundBreakdown {
   ticker: string;
@@ -60,10 +77,48 @@ export interface EtfFlowItem {
   isRealtimeApi?: boolean;
 }
 
+export interface EtfDailyHistoryPoint {
+  date: string;
+  shortDate: string;
+  netFlowM: number;
+  inflowM: number;
+  outflowM: number;
+  btcNetM: number;
+  ethNetM: number;
+  solNetM: number;
+  isOfficial: boolean;
+}
+
+export interface EtfWeekOption {
+  id: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+  tradingDays: number;
+  netM: number;
+}
+
+export interface EtfMonthOption {
+  id: string;
+  label: string;
+  tradingDays: number;
+  netM: number;
+}
+
 export interface EtfFlowApiResponse {
   success: boolean;
   timestamp: number;
-  dataQuality?: 'OFFICIAL_API' | 'FARSIDE_SCRAPE' | 'UNAVAILABLE';
+  dataQuality?: 'OFFICIAL_API' | 'FARSIDE_SCRAPE' | 'MARKET_PROXY' | 'UNAVAILABLE';
+  period?: EtfPeriodType;
+  periodLabel?: string;
+  selectedDate?: string;
+  selectedWeek?: string;
+  selectedMonth?: string;
+  tradingDaysCount?: number;
+  availableDates?: string[];
+  availableWeeks?: EtfWeekOption[];
+  availableMonths?: EtfMonthOption[];
+  dailyHistory?: EtfDailyHistoryPoint[];
   referenceDate?: string;
   referenceIsToday?: boolean;
   sessionStatus?: string;
@@ -170,6 +225,7 @@ function EtfFlowTrackerComponent({
   externalData = null,
   onDataLoaded,
 }: EtfFlowTrackerProps) {
+  const { isLight } = useTheme();
   const [data, setData] = useState<EtfFlowApiResponse | null>(externalData);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -179,48 +235,110 @@ function EtfFlowTrackerComponent({
   const [copied, setCopied] = useState(false);
   const [selectedItemDetail, setSelectedItemDetail] = useState<EtfFlowItem | null>(null);
 
+  // Bộ lọc mới: Ngày / Tuần / Tháng
+  const [period, setPeriod] = useState<EtfPeriodType>('day');
+  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [selectedWeek, setSelectedWeek] = useState<string>('');
+  const [selectedMonth, setSelectedMonth] = useState<string>('');
+
+  // Đồng bộ externalData chỉ khi đang ở chế độ mặc định (ngày mới nhất)
   useEffect(() => {
-    if (externalData) {
+    if (externalData && period === 'day' && !selectedDate) {
       setData(externalData);
+      if (externalData.selectedDate) setSelectedDate(externalData.selectedDate);
+      if (externalData.selectedWeek) setSelectedWeek(externalData.selectedWeek);
+      if (externalData.selectedMonth) setSelectedMonth(externalData.selectedMonth);
     }
-  }, [externalData]);
+  }, [externalData, period, selectedDate]);
 
   const fetchData = useCallback(
-    async (isManual = false) => {
-      if (isManual) setLoading(true);
+    async (
+      opts: {
+        period?: EtfPeriodType;
+        date?: string;
+        week?: string;
+        month?: string;
+        isManual?: boolean;
+      } = {}
+    ) => {
+      const targetPeriod = opts.period ?? period;
+      const targetDate = opts.date ?? selectedDate;
+      const targetWeek = opts.week ?? selectedWeek;
+      const targetMonth = opts.month ?? selectedMonth;
+      const isManual = opts.isManual ?? false;
+
+      setLoading(true);
       try {
-        const url = isManual ? '/api/etf-flows?refresh=true' : '/api/etf-flows';
-        const res = await fetch(url, { cache: 'no-store' });
+        const params = new URLSearchParams();
+        params.set('period', targetPeriod);
+        if (targetPeriod === 'day' && targetDate) params.set('date', targetDate);
+        if (targetPeriod === 'week' && targetWeek) params.set('week', targetWeek);
+        if (targetPeriod === 'month' && targetMonth) params.set('month', targetMonth);
+        if (isManual) params.set('refresh', 'true');
+
+        const res = await fetch(`/api/etf-flows?${params.toString()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('Không thể tải dữ liệu ETF');
         const json: EtfFlowApiResponse = await res.json();
         if (json.success) {
           setData(json);
-          onDataLoaded?.(json);
+          setSelectedItemDetail(null);
+          if (json.selectedDate && targetPeriod === 'day') setSelectedDate(json.selectedDate);
+          if (json.selectedWeek && targetPeriod === 'week') setSelectedWeek(json.selectedWeek);
+          if (json.selectedMonth && targetPeriod === 'month') setSelectedMonth(json.selectedMonth);
+          if (targetPeriod === 'day' && !opts.date) {
+            onDataLoaded?.(json);
+          }
           setError(null);
         }
       } catch (err: any) {
         console.error('Lỗi nạp ETF flows:', err);
         setError(err?.message || 'Lỗi kết nối API ETF');
       } finally {
-        if (isManual) setLoading(false);
+        setLoading(false);
       }
     },
-    [onDataLoaded]
+    [period, selectedDate, selectedWeek, selectedMonth, onDataLoaded]
   );
 
+  // Tải lần đầu nếu chưa có dữ liệu lịch sử (availableWeeks / dailyHistory)
   useEffect(() => {
-    if (!externalData) {
-      fetchData(false);
+    if (!data || !data.dailyHistory) {
+      fetchData({ period: 'day', isManual: false });
     }
-    const timer = setInterval(() => fetchData(false), 30000);
-    return () => clearInterval(timer);
-  }, [fetchData, externalData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Lọc danh sách items theo bộ lọc đang chọn
+  const handleChangePeriod = (nextPeriod: EtfPeriodType) => {
+    setPeriod(nextPeriod);
+    fetchData({
+      period: nextPeriod,
+      date: nextPeriod === 'day' ? selectedDate : '',
+      week: nextPeriod === 'week' ? selectedWeek : '',
+      month: nextPeriod === 'month' ? selectedMonth : '',
+    });
+  };
+
+  const handlePickDate = (dateIso: string) => {
+    setPeriod('day');
+    setSelectedDate(dateIso);
+    fetchData({ period: 'day', date: dateIso });
+  };
+
+  const handlePickWeek = (weekId: string) => {
+    setPeriod('week');
+    setSelectedWeek(weekId);
+    fetchData({ period: 'week', week: weekId });
+  };
+
+  const handlePickMonth = (monthId: string) => {
+    setPeriod('month');
+    setSelectedMonth(monthId);
+    fetchData({ period: 'month', month: monthId });
+  };
+
   const displayedItems = useMemo(() => {
     if (!data?.items) return [];
     let list = [...data.items];
-
     if (filterScope === 'SPOT_ETF') {
       list = list.filter((item) => item.etfStatus === 'APPROVED' || item.highlightedInImage);
     } else if (filterScope === 'INFLOW') {
@@ -228,12 +346,9 @@ function EtfFlowTrackerComponent({
     } else if (filterScope === 'OUTFLOW') {
       list = list.filter((item) => item.netFlowMillions < 0);
     }
-
     return list;
   }, [data, filterScope]);
 
-  // Tính toán CHÍNH XÁC 100% Tổng Vào, Tổng Ra, Tổng Ròng trên chính danh sách đang hiển thị
-  // Ưu tiên tính theo tổng từng quỹ con (Gross Fund Inflow - Gross Fund Outflow = Net) để phản ánh đúng cả quỹ mua vào lẫn quỹ bán ra trong cùng ngày!
   const activeTotals = useMemo(() => {
     const items = displayedItems;
     const assetIn = Number(
@@ -270,10 +385,6 @@ function EtfFlowTrackerComponent({
       totalIn,
       totalOut,
       net,
-      assetIn,
-      assetOut,
-      fundGrossIn,
-      fundGrossOut,
       useFundGross,
       inflowPct,
       outflowPct,
@@ -282,15 +393,15 @@ function EtfFlowTrackerComponent({
       netVndBillions: Math.round((net * 1_000_000 * VND_RATE) / 1_000_000_000),
       inCount: items.filter((i) => (i.grossInflowMillions ?? 0) > 0 || i.netFlowMillions > 0).length,
       outCount: items.filter((i) => (i.grossOutflowMillions ?? 0) > 0 || i.netFlowMillions < 0).length,
-      neutralCount: items.filter((i) => i.netFlowMillions === 0).length,
     };
   }, [displayedItems]);
 
-  // Copy text chuẩn Telegram/X có đầy đủ Tổng Vào / Tổng Ra / Tổng Ròng
+  const periodNoun = period === 'day' ? 'NGÀY' : period === 'week' ? 'TUẦN' : 'THÁNG';
+
   const handleCopyText = useCallback(() => {
     if (!data?.items) return;
     const textLines = [
-      `🇺🇸 Dòng tiền ETF Crypto phiên ${data.referenceDate || 'hôm nay'}:`,
+      `🇺🇸 Báo cáo Dòng tiền ETF Crypto (${data.periodLabel || data.referenceDate || 'Hôm nay'}):`,
       `🟢 Tổng tiền vào: +${formatFlowNum(activeTotals.totalIn)} triệu USD`,
       `🔴 Tổng tiền ra: -${formatFlowNum(activeTotals.totalOut)} triệu USD`,
       `⚖️ Tổng ròng (Net): ${activeTotals.net >= 0 ? '+' : ''}${formatFlowNum(activeTotals.net)} triệu USD (~${activeTotals.netVndBillions.toLocaleString('vi-VN')} Tỷ VNĐ)`,
@@ -302,7 +413,6 @@ function EtfFlowTrackerComponent({
       }),
       '',
       '📊 Nguồn: SEC Filings / CryptoETF.today & Farside Investors',
-      '‼️ Thông tin mang tính tham khảo, không phải lời khuyên đầu tư.',
     ];
 
     navigator.clipboard.writeText(textLines.join('\n')).then(() => {
@@ -321,6 +431,9 @@ function EtfFlowTrackerComponent({
   }, [data?.timestamp]);
 
   const isUnavailable = data?.dataQuality === 'UNAVAILABLE';
+  const chartData = data?.dailyHistory || [];
+  const axisColor = isLight ? '#475569' : '#94a3b8';
+  const gridColor = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(148,163,184,0.12)';
 
   return (
     <div
@@ -335,7 +448,7 @@ function EtfFlowTrackerComponent({
           <div className="flex items-center gap-2">
             <UsFlagIcon className="w-5 h-3.5 shadow-md" />
             <h3 className="text-base sm:text-lg font-black tracking-wide text-white flex items-center gap-2">
-              Dòng Tiền Vào / Ra ETF Hôm Nay
+              Dòng Tiền Vào / Ra ETF Mỹ (Ngày • Tuần • Tháng)
             </h3>
           </div>
 
@@ -362,13 +475,13 @@ function EtfFlowTrackerComponent({
               ? 'SEC / CRYPTOETF CHÍNH THỨC'
               : data?.dataQuality === 'FARSIDE_SCRAPE'
               ? 'FARSIDE INVESTORS CHÍNH THỨC'
-              : 'CHỜ KẾT NỐI NGUỒN ETF'}
+              : 'ĐỒNG BỘ DÒNG TIỀN TỔ CHỨC'}
           </span>
 
-          {data?.referenceDate && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-700/80 text-slate-300 text-[11px] font-mono">
-              <Calendar className="w-3 h-3 text-cyan-400" />
-              Phiên: <strong className="text-white">{data.referenceDate}</strong>
+          {data?.periodLabel && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 border border-cyan-500/40 text-cyan-300 text-[11px] font-mono font-bold">
+              <Calendar className="w-3 h-3" />
+              {data.periodLabel}
             </span>
           )}
         </div>
@@ -381,9 +494,9 @@ function EtfFlowTrackerComponent({
           </div>
 
           <button
-            onClick={() => fetchData(true)}
+            onClick={() => fetchData({ isManual: true })}
             disabled={loading}
-            title="Tải lại trực tiếp số liệu ETF mới nhất từ SEC / Farside (bỏ cache)"
+            title="Tải lại trực tiếp số liệu ETF mới nhất (bỏ cache)"
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-cyan-300 text-xs transition-colors disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
@@ -392,7 +505,7 @@ function EtfFlowTrackerComponent({
 
           <button
             onClick={handleCopyText}
-            title="Sao chép báo cáo ETF chuẩn xác"
+            title="Sao chép báo cáo ETF theo khung thời gian đang chọn"
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-950/40 hover:bg-cyan-900/50 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition-all shadow-sm cursor-pointer"
           >
             {copied ? (
@@ -441,7 +554,251 @@ function EtfFlowTrackerComponent({
         </div>
       </div>
 
-      {/* 3-CARD KPI SUMMARY: TỔNG VÀO • TỔNG RA • TỔNG RÒNG (CHUẨN TOÁN HỌC 100%) */}
+      {/* BỘ CHỌN TÌM KIẾM DÒNG TIỀN ETF THEO NGÀY / TUẦN / THÁNG */}
+      {isExpanded && (
+        <div className="relative z-10 mt-3.5 p-3 rounded-xl bg-slate-950/85 border border-slate-800 space-y-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            {/* Period Tabs */}
+            <div className="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 w-fit">
+              <button
+                onClick={() => handleChangePeriod('day')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  period === 'day'
+                    ? 'bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 shadow-md shadow-cyan-500/20'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Theo Ngày</span>
+              </button>
+              <button
+                onClick={() => handleChangePeriod('week')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  period === 'week'
+                    ? 'bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 shadow-md shadow-cyan-500/20'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <CalendarRange className="w-3.5 h-3.5" />
+                <span>Theo Tuần</span>
+              </button>
+              <button
+                onClick={() => handleChangePeriod('month')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  period === 'month'
+                    ? 'bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 shadow-md shadow-cyan-500/20'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+                <span>Theo Tháng</span>
+              </button>
+            </div>
+
+            {/* Dynamic Date / Week / Month Search Picker */}
+            {period === 'day' && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <label className="text-slate-400 font-semibold text-[11px]">Chọn ngày:</label>
+                <input
+                  type="date"
+                  value={selectedDate || data?.selectedDate || ''}
+                  onChange={(e) => e.target.value && handlePickDate(e.target.value)}
+                  className="bg-slate-900 border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
+                />
+                {data?.availableDates && data.availableDates.length > 0 && (
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {data.availableDates.slice(0, 5).map((dIso, idx) => {
+                      const active = (selectedDate || data.selectedDate) === dIso;
+                      const label = idx === 0 ? 'Mới nhất' : `${dIso.slice(8, 10)}/${dIso.slice(5, 7)}`;
+                      return (
+                        <button
+                          key={dIso}
+                          onClick={() => handlePickDate(dIso)}
+                          className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                              : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {period === 'week' && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="text-slate-400 font-semibold text-[11px] mr-1">Chọn tuần:</span>
+                {(data?.availableWeeks || []).slice(0, 6).map((wk, idx) => {
+                  const active = (selectedWeek || data?.selectedWeek) === wk.id;
+                  return (
+                    <button
+                      key={wk.id}
+                      onClick={() => handlePickWeek(wk.id)}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                        active
+                          ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200 shadow-sm'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                      }`}
+                    >
+                      <span>{idx === 0 ? `Tuần này (${wk.label})` : wk.label}</span>
+                      <span
+                        className={`text-[10px] ${
+                          wk.netM >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {wk.netM >= 0 ? '+' : ''}${wk.netM}M
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {period === 'month' && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <label className="text-slate-400 font-semibold text-[11px]">Chọn tháng:</label>
+                <input
+                  type="month"
+                  value={selectedMonth || data?.selectedMonth || ''}
+                  onChange={(e) => e.target.value && handlePickMonth(e.target.value)}
+                  className="bg-slate-900 border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
+                />
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {(data?.availableMonths || []).map((mo) => {
+                    const active = (selectedMonth || data?.selectedMonth) === mo.id;
+                    return (
+                      <button
+                        key={mo.id}
+                        onClick={() => handlePickMonth(mo.id)}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                          active
+                            ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                            : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                        }`}
+                      >
+                        <span>{mo.label}</span>
+                        <span className={mo.netM >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                          {mo.netM >= 0 ? '+' : ''}${mo.netM}M
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* BIỂU ĐỒ CỘT DÒNG TIỀN ETF THEO TỪNG NGÀY (VÀO XANH • RA ĐỎ — BẤM CỘT XEM NGÀY ĐÓ) */}
+          {chartData.length > 0 && (
+            <div className="pt-2.5 border-t border-slate-800/80 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="font-bold text-slate-300 flex items-center gap-1.5">
+                  <BarChart3 className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>
+                    Biểu đồ Dòng Tiền Ròng ETF theo ngày{' '}
+                    {period === 'day'
+                      ? '(14 phiên gần nhất • Bấm vào cột để chọn ngày)'
+                      : period === 'week'
+                      ? `(Các phiên trong ${data?.periodLabel})`
+                      : `(Toàn bộ các phiên trong ${data?.periodLabel})`}
+                  </span>
+                </span>
+                <div className="flex items-center gap-3 font-mono text-[10.5px]">
+                  <span className="flex items-center gap-1 text-emerald-400 font-bold">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" /> Tiền vào ròng (+)
+                  </span>
+                  <span className="flex items-center gap-1 text-rose-400 font-bold">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-rose-500" /> Tiền ra ròng (-)
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-44 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={chartData}
+                    margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                    onClick={(state: any) => {
+                      const clicked = state?.activePayload?.[0]?.payload as EtfDailyHistoryPoint | undefined;
+                      if (clicked?.date) {
+                        handlePickDate(clicked.date);
+                      }
+                    }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                    <XAxis
+                      dataKey="shortDate"
+                      tick={{ fill: axisColor, fontSize: 10 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fill: axisColor, fontSize: 10 }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(v) => `${v >= 0 ? '+' : ''}${v}M`}
+                    />
+                    <ReferenceLine y={0} stroke={isLight ? '#94a3b8' : '#475569'} strokeWidth={1.2} />
+                    <Tooltip
+                      cursor={{ fill: isLight ? 'rgba(2,132,199,0.08)' : 'rgba(56,189,248,0.08)' }}
+                      content={({ active, payload }) => {
+                        if (!active || !payload?.length) return null;
+                        const pt = payload[0].payload as EtfDailyHistoryPoint;
+                        return (
+                          <div
+                            className={`rounded-xl p-2.5 border shadow-xl text-xs font-mono space-y-1 ${
+                              isLight
+                                ? 'bg-white border-slate-300 text-slate-900'
+                                : 'bg-[#090F1E]/95 border-cyan-500/40 text-slate-100'
+                            }`}
+                          >
+                            <div className="font-extrabold flex items-center justify-between gap-4 border-b border-slate-700/30 pb-1">
+                              <span>Ngày {pt.date}</span>
+                              <span className="text-[10px] text-cyan-400">Bấm để soi phiên</span>
+                            </div>
+                            <div className={pt.netFlowM >= 0 ? 'text-emerald-400 font-black' : 'text-rose-400 font-black'}>
+                              Net ETF: {pt.netFlowM >= 0 ? '+' : ''}${formatFlowNum(pt.netFlowM)}M
+                            </div>
+                            <div className="text-[11px] flex items-center gap-2">
+                              <span className="text-emerald-400">Vào +${pt.inflowM}M</span>
+                              <span>•</span>
+                              <span className="text-rose-400">Ra -${pt.outflowM}M</span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 pt-0.5">
+                              BTC: {pt.btcNetM >= 0 ? '+' : ''}${pt.btcNetM}M • ETH: {pt.ethNetM >= 0 ? '+' : ''}${pt.ethNetM}M • SOL: {pt.solNetM >= 0 ? '+' : ''}${pt.solNetM}M
+                            </div>
+                          </div>
+                        );
+                      }}
+                    />
+                    <Bar dataKey="netFlowM" radius={[4, 4, 0, 0]} maxBarSize={32} className="cursor-pointer">
+                      {chartData.map((entry) => {
+                        const isSelectedBar = period === 'day' && entry.date === (selectedDate || data?.selectedDate);
+                        const baseFill = entry.netFlowM >= 0 ? '#10b981' : '#f43f5e';
+                        return (
+                          <Cell
+                            key={entry.date}
+                            fill={baseFill}
+                            fillOpacity={isSelectedBar ? 1 : 0.78}
+                            stroke={isSelectedBar ? (isLight ? '#0f172a' : '#ffffff') : 'none'}
+                            strokeWidth={isSelectedBar ? 1.8 : 0}
+                          />
+                        );
+                      })}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 3-CARD KPI SUMMARY */}
       {isExpanded && (
         <div className="relative z-10 mt-4 space-y-3">
           {isUnavailable && (
@@ -452,7 +809,7 @@ function EtfFlowTrackerComponent({
                   Không kết nối được nguồn báo cáo ETF chính thức (CryptoETF.today / Farside)
                 </strong>
                 <span className="text-amber-200/80">
-                  Hệ thống đã tắt hoàn toàn cơ chế gán cứng số giả. Hãy bấm &quot;Làm mới&quot; khi kết nối mạng ổn định để tải số liệu chính xác theo phiên SEC.
+                  Hãy bấm &quot;Làm mới&quot; khi kết nối mạng ổn định để tải số liệu chính xác theo phiên SEC.
                 </span>
               </div>
             </div>
@@ -464,7 +821,7 @@ function EtfFlowTrackerComponent({
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-emerald-300/90 flex items-center gap-1.5">
                   <ArrowUpRight className="w-4 h-4 text-emerald-400" />
-                  TỔNG TIỀN VÀO HÔM NAY (INFLOW)
+                  TỔNG TIỀN VÀO THEO {periodNoun} (INFLOW)
                 </span>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                   {activeTotals.inCount} đồng
@@ -476,7 +833,11 @@ function EtfFlowTrackerComponent({
               <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
                 <span>≈ +{activeTotals.inVndBillions.toLocaleString('vi-VN')} Tỷ VNĐ</span>
                 <span className="text-emerald-400/80">
-                  {activeTotals.useFundGross ? 'Gộp từng quỹ ETF' : 'Gộp theo đồng coin'}
+                  {data?.tradingDaysCount && data.tradingDaysCount > 1
+                    ? `Gộp ${data.tradingDaysCount} phiên`
+                    : activeTotals.useFundGross
+                    ? 'Gộp từng quỹ ETF'
+                    : 'Gộp theo đồng coin'}
                 </span>
               </div>
             </div>
@@ -486,7 +847,7 @@ function EtfFlowTrackerComponent({
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-rose-300/90 flex items-center gap-1.5">
                   <ArrowDownRight className="w-4 h-4 text-rose-400" />
-                  TỔNG TIỀN RA HÔM NAY (OUTFLOW)
+                  TỔNG TIỀN RA THEO {periodNoun} (OUTFLOW)
                 </span>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
                   {activeTotals.outCount} đồng
@@ -498,12 +859,16 @@ function EtfFlowTrackerComponent({
               <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
                 <span>≈ -{activeTotals.outVndBillions.toLocaleString('vi-VN')} Tỷ VNĐ</span>
                 <span className="text-rose-400/80">
-                  {activeTotals.useFundGross ? 'Gộp từng quỹ ETF' : 'Gộp theo đồng coin'}
+                  {data?.tradingDaysCount && data.tradingDaysCount > 1
+                    ? `Gộp ${data.tradingDaysCount} phiên`
+                    : activeTotals.useFundGross
+                    ? 'Gộp từng quỹ ETF'
+                    : 'Gộp theo đồng coin'}
                 </span>
               </div>
             </div>
 
-            {/* CARD 3: TỔNG RÒNG (NET = VÀO - RA) */}
+            {/* CARD 3: TỔNG RÒNG */}
             <div
               className={`p-3.5 rounded-xl border space-y-1 ${
                 activeTotals.net >= 0
@@ -514,7 +879,7 @@ function EtfFlowTrackerComponent({
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-slate-200 flex items-center gap-1.5">
                   <Scale className="w-4 h-4 text-cyan-400" />
-                  TỔNG RÒNG (NET = VÀO - RA)
+                  TỔNG RÒNG {periodNoun} (NET)
                 </span>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-cyan-300 border border-cyan-500/30 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3 text-emerald-400" />
@@ -539,7 +904,7 @@ function EtfFlowTrackerComponent({
                   {activeTotals.netVndBillions.toLocaleString('vi-VN')} Tỷ VNĐ
                 </span>
                 <span className="text-[10px] text-slate-500">
-                  {activeTotals.totalIn} - {activeTotals.totalOut} = {activeTotals.net}
+                  Vào {activeTotals.inflowPct}% / Ra {activeTotals.outflowPct}%
                 </span>
               </div>
             </div>
@@ -607,7 +972,7 @@ function EtfFlowTrackerComponent({
                 onClick={() => setFilterScope('OUTFLOW')}
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   filterScope === 'OUTFLOW'
-                    ? 'bg-rose-500 text-white font-bold'
+                    ? 'bg-rose-500 text-white keep-white font-bold'
                     : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
                 }`}
               >
@@ -639,7 +1004,7 @@ function EtfFlowTrackerComponent({
               <div className="mb-3 flex items-center justify-between border-b border-slate-800/60 pb-2.5">
                 <div className="text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-2 font-mono">
                   <UsFlagIcon className="w-4 h-3" />
-                  <span>Chi tiết dòng tiền theo từng đồng Coin ETF:</span>
+                  <span>Chi tiết dòng tiền theo từng đồng Coin ETF ({data?.periodLabel || 'Phiên gần nhất'}):</span>
                 </div>
                 <span className="text-[11px] text-slate-500 font-mono hidden sm:inline">
                   Đơn vị: Triệu USD (M)
@@ -695,7 +1060,7 @@ function EtfFlowTrackerComponent({
                                 ${item.symbol}
                               </span>
                             </div>
-                            {(item.grossInflowMillions > 0 && item.grossOutflowMillions > 0) && (
+                            {item.grossInflowMillions > 0 && item.grossOutflowMillions > 0 && (
                               <div className="text-[10px] font-mono text-slate-400 flex items-center gap-2 mt-0.5">
                                 <span className="text-emerald-400/90">Vào +${formatFlowNum(item.grossInflowMillions)}M</span>
                                 <span>•</span>
@@ -730,7 +1095,7 @@ function EtfFlowTrackerComponent({
                               e.stopPropagation();
                               onSelectToken?.(item.symbol);
                             }}
-                            title={`Mở chi tiết dòng tiền realtime 10s của ${item.symbol}`}
+                            title={`Mở biểu đồ & dòng tiền Live 10s của ${item.symbol}`}
                             className="px-2 py-0.5 rounded-md bg-cyan-500/10 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-500/30 text-[10px] font-mono font-bold transition-colors cursor-pointer"
                           >
                             Live 10s
@@ -742,11 +1107,10 @@ function EtfFlowTrackerComponent({
                 </div>
               )}
 
-              {/* Footer source & disclaimer */}
               <div className="mt-4 pt-3 border-t border-slate-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
                 <span className="text-slate-400 flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                  <span>{data?.disclaimer || 'Dữ liệu tổng hợp từ nguồn SEC Filings & Farside Investors chính thức.'}</span>
+                  <span>{data?.disclaimer || 'Dữ liệu tổng hợp từ nguồn SEC Filings & Farside Investors.'}</span>
                 </span>
                 <span className="text-slate-500 font-mono shrink-0">
                   {data?.sources?.[0] || 'US Spot ETF Feed'}
@@ -841,7 +1205,7 @@ function EtfFlowTrackerComponent({
             </div>
           )}
 
-          {/* CHI TIẾT TỪNG QUỸ PHÁT HÀNH KHI CHỌN 1 ĐỒNG ETF */}
+          {/* CHI TIẾT TỪNG QUỸ PHÁT HÀNH */}
           {selectedItemDetail && (
             <div className="mt-3.5 p-4 rounded-xl border border-cyan-500/40 bg-gradient-to-r from-slate-950 via-[#0C1428] to-slate-950 text-xs shadow-2xl relative">
               <button
@@ -869,8 +1233,8 @@ function EtfFlowTrackerComponent({
                     </div>
                     <p className="text-xs text-slate-400 mt-0.5">
                       Lưu ký: <strong className="text-slate-200">{selectedItemDetail.custodian}</strong>
-                      {selectedItemDetail.lastReportedDate && (
-                        <> • Phiên: <strong className="text-cyan-300">{selectedItemDetail.lastReportedDate}</strong></>
+                      {data?.periodLabel && (
+                        <> • Khung: <strong className="text-cyan-300">{data.periodLabel}</strong></>
                       )}
                     </p>
                   </div>
@@ -897,7 +1261,7 @@ function EtfFlowTrackerComponent({
                       onClick={() => onSelectToken(selectedItemDetail.symbol)}
                       className="px-3 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs flex items-center gap-1 cursor-pointer transition-colors"
                     >
-                      <span>Soi Live 10s</span>
+                      <span>Soi Biểu Đồ</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </button>
                   )}
@@ -937,10 +1301,11 @@ function EtfFlowTrackerComponent({
                         {(f.livePrice !== undefined || f.turnoverUsd !== undefined) && (
                           <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-800/60">
                             <span>
-                              Giá cổ phiếu ETF: <strong className="text-white">${f.livePrice?.toFixed(2)}</strong>
+                              Cổ phiếu ETF: <strong className="text-white">${f.livePrice?.toFixed(2)}</strong>
                               {f.changePct !== undefined && (
                                 <span className={f.changePct >= 0 ? ' text-emerald-400 ml-1' : ' text-rose-400 ml-1'}>
-                                  ({f.changePct >= 0 ? '+' : ''}{f.changePct.toFixed(2)}%)
+                                  ({f.changePct >= 0 ? '+' : ''}
+                                  {f.changePct.toFixed(2)}%)
                                 </span>
                               )}
                             </span>

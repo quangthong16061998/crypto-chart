@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { ThemeProvider } from "@/components/ThemeProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,15 +14,15 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "WhalePulse Crypto Radar | Bắt Dòng Tiền Cá Mập & Biến Động Giá Realtime",
+  title: "WhalePulse Pro Radar | Nên Đánh Gì, Dòng Tiền ETF, Cá Voi & Cá Mập Top 300",
   description:
-    "Dashboard theo dõi thị trường tiền điện tử phong cách Cyberpunk Terminal: Radar dòng tiền cá mập (Whale Inflow/Outflow), cảnh báo xả sàn, bảng giá coin sparklines và phân tích Onchain Smart Money.",
+    "Nền tảng phân tích dòng tiền Crypto chuyên nghiệp: Trung tâm Nên Đánh Gì Hiện Tại Top 100, Dòng tiền ETF theo Ngày/Tuần/Tháng, Radar Cá Voi & Cá Mập Top 100/200/300 và Biểu đồ dòng tiền ngày.",
   keywords: [
     "Crypto Whale Alerts",
-    "Bitcoin Inflow Outflow",
+    "Bitcoin ETF Flows",
     "Smart Money Tracker",
-    "Crypto Dashboard Cyberpunk",
-    "Next.js Crypto Radar",
+    "Crypto Dashboard",
+    "Whale Shark Onchain",
   ],
 };
 
@@ -33,13 +34,14 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
     >
       <body
         suppressHydrationWarning
-        className="min-h-full flex flex-col bg-[#07090e] text-slate-100 font-sans"
+        className="min-h-full flex flex-col bg-[#07090e] text-slate-100 font-sans transition-colors duration-300"
       >
-        {children}
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

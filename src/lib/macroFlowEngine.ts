@@ -5,7 +5,7 @@
  * và hệ thống So Sánh Đối Đầu ("Nên mua cái nào hơn?") cho Top 100 Đồng Coin.
  */
 
-import { TokenItem } from '@/app/page';
+import { TokenItem } from '@/components/TokenIcon';
 import { formatCryptoPrice } from '@/lib/priceFormatter';
 import { getCapTierAudit } from '@/lib/capTierEngine';
 
@@ -300,12 +300,16 @@ export function analyzeMacroCoin(
   // Điểm an toàn dài hạn dựa trên Cap Tier, tỷ lệ cung lưu hành (chống lạm phát unlock) và khóa ví lạnh
   const capSafetyBonus =
     capAudit.tier === 'MEGA_CAP'
-      ? 35
+      ? 36
+      : capAudit.tier === 'LARGE_CAP'
+      ? 31
       : capAudit.tier === 'MID_CAP'
       ? 24
       : capAudit.tier === 'SMALL_CAP'
       ? 14
-      : 4;
+      : capAudit.tier === 'MICRO_CAP'
+      ? 8
+      : 3;
   const circulatingBonus = Math.round((capAudit.circulatingRatio / 100) * 30);
   const illiquidBonus = Math.round((hist.illiquidPct / 100) * 25);
   const etfSafetyBonus = etfFlowMillions > 0 ? 10 : etfFlowMillions < 0 ? -4 : 0;
@@ -540,8 +544,8 @@ export function analyzeMacroCoin(
       shouldBuyComparison = `🏛️ Nên mua cái nào hơn? ETH có biên tăng trưởng kỳ vọng cao hơn BTC (+85%~160%) và được US Spot ETF bảo kê, nhưng biến động mạnh hơn BTC một chút. Rất đáng ưu tiên mua song song với BTC (tỷ lệ gợi ý 50% BTC / 30% ETH / 20% Altcoin dẫn đầu).`;
     } else if (sym === 'SOL' || sym === 'SUI' || sym === 'NEAR') {
       shouldBuyComparison = `🚀 Nên mua cái nào hơn? ${sym} có khả năng X tài khoản nhanh hơn BTC/ETH (${longTermMultiplier}) nhờ hệ sinh thái bùng nổ & cá mập gom mạnh, nhưng rủi ro rung lắc cao hơn. Khuyên mua ${sym} làm mũi nhọn tăng trưởng (20–30% vốn) kết hợp BTC/ETH làm nền an toàn — vượt trội hơn hẳn so với các coin Layer 2 bị unlock mạnh.`;
-    } else if (capAudit.tier === 'MEGA_CAP') {
-      shouldBuyComparison = `⚖️ Nên mua cái nào hơn? ${sym} thuộc nhóm Mega Cap (${capAudit.marketCapFormatted}) thanh khoản sâu và an toàn hơn hẳn các Small/Meme Cap. Tuy nhiên nếu so về độ bền dòng tiền ETF thì BTC/ETH vẫn nhỉnh hơn; phù hợp mua đa dạng hóa 15–20% danh mục dài hạn.`;
+    } else if (capAudit.tier === 'MEGA_CAP' || capAudit.tier === 'LARGE_CAP') {
+      shouldBuyComparison = `⚖️ Nên mua cái nào hơn? ${sym} thuộc nhóm ${capAudit.tierLabel} (${capAudit.marketCapFormatted}) thanh khoản sâu và an toàn hơn hẳn các Small/Micro/Meme Cap. Tuy nhiên nếu so về độ bền dòng tiền ETF thì BTC/ETH vẫn nhỉnh hơn; phù hợp mua đa dạng hóa 15–20% danh mục dài hạn.`;
     } else {
       shouldBuyComparison = `🎯 Nên mua cái nào hơn? ${sym} (${capAudit.tierLabel}) có biên độ bật tăng nhanh hơn BTC trong sóng tăng, nhưng độ an toàn (${longTermSafetyScore}/100) thấp hơn BTC/ETH. Chỉ nên mua ${sym} với tỷ trọng nhỏ (10–15% vốn) sau khi đã nắm giữ lõi BTC/ETH/SOL.`;
     }

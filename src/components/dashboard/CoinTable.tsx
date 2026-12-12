@@ -20,18 +20,21 @@ import {
   Eye,
   SlidersHorizontal,
   Smartphone,
-  Table as TableIcon
+  Table as TableIcon,
+  BarChart3
 } from 'lucide-react';
-import { TokenItem, TokenIcon } from '@/app/page';
+import { TokenItem, TokenIcon } from '@/components/TokenIcon';
 import { ExchangeFilter } from './MarketFilters';
 import { formatCryptoPrice, getDecimalsForPrice } from '@/lib/priceFormatter';
 import { CapBadge } from './CapBadge';
+import { getCapTierAudit } from '@/lib/capTierEngine';
 
 interface CoinTableProps {
   tokens: TokenItem[];
   selectedExchange: ExchangeFilter;
   priceFlashMap?: Record<string, 'up' | 'down'>;
   onSelectToken: (token: TokenItem) => void;
+  onOpenChart?: (symbol: string) => void;
   formatUSD: (price: number) => string;
   currentPage: number;
   totalPages: number;
@@ -223,6 +226,7 @@ interface CoinTableRowProps {
   selectedExchange: ExchangeFilter;
   formatUSD: (price: number) => string;
   onSelectToken: (token: TokenItem) => void;
+  onOpenChart?: (symbol: string) => void;
   getExchangeHighlightClass: (exchange: 'BINANCE' | 'OKX' | 'COINBASE' | 'DEX') => string;
 }
 
@@ -233,6 +237,7 @@ const CoinTableRow = React.memo(function CoinTableRow({
   selectedExchange,
   formatUSD,
   onSelectToken,
+  onOpenChart,
   getExchangeHighlightClass,
 }: CoinTableRowProps) {
   const isBuy = token.status === 'BUY_SPOT';
@@ -241,6 +246,13 @@ const CoinTableRow = React.memo(function CoinTableRow({
   const outflowPct = 100 - inflowPct;
 
   const livePrice = token.globalAvgPrice || token.basePrice;
+  const capAudit = getCapTierAudit({
+    symbol: token.symbol,
+    basePrice: livePrice,
+    globalAvgPrice: livePrice,
+    marketCapUSD: token.marketCapUSD,
+  });
+  const displayRank = token.marketCapRank || rankNumber;
   const decimals = getDecimalsForPrice(livePrice);
 
   const binanceP = token.binancePrice || livePrice;
@@ -257,8 +269,8 @@ const CoinTableRow = React.memo(function CoinTableRow({
       {/* Column 1: Token name, avatar & rank */}
       <td className="py-3 px-4 font-sans sticky left-0 z-10 bg-[#090D18]/95 group-hover:bg-slate-900/95 transition-colors">
         <div className="flex items-center gap-3">
-          <span className="text-[11px] font-mono text-slate-500 font-bold w-6 shrink-0">
-            #{rankNumber}
+          <span className="text-[11px] font-mono text-slate-500 font-bold w-8 shrink-0">
+            #{displayRank}
           </span>
           <TokenIcon symbol={token.symbol} className="w-8 h-8" />
           <div>
@@ -268,11 +280,11 @@ const CoinTableRow = React.memo(function CoinTableRow({
                 {token.symbol}
               </span>
             </div>
-            <div className="flex items-center gap-1.5 mt-0.5">
+            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
               <span className="text-[10px] text-slate-400 bg-slate-800/80 px-1.5 py-0.5 rounded border border-slate-700/60 font-mono">
                 {token.category}
               </span>
-              <CapBadge symbol={token.symbol} basePrice={token.basePrice} />
+              <CapBadge symbol={token.symbol} basePrice={livePrice} marketCapUSD={capAudit.marketCapUSD} showDetails />
             </div>
           </div>
         </div>
@@ -423,17 +435,31 @@ const CoinTableRow = React.memo(function CoinTableRow({
         </div>
       </td>
 
-      {/* Column 11: Nút xem chi tiết modal */}
+      {/* Column 11: Nút xem biểu đồ ngày + chi tiết modal */}
       <td className="py-3 px-4 text-center font-sans">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelectToken(token);
-          }}
-          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-slate-300 border border-slate-700 hover:border-cyan-400 transition-all font-bold text-xs"
-        >
-          Chi Tiết
-        </button>
+        <div className="flex items-center justify-center gap-1.5">
+          {onOpenChart && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenChart(token.symbol);
+              }}
+              title={`Xem biểu đồ dòng tiền ngày ${token.symbol}`}
+              className="p-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-500/40 transition-all cursor-pointer"
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectToken(token);
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-cyan-500 hover:text-slate-950 text-slate-300 border border-slate-700 hover:border-cyan-400 transition-all font-bold text-xs cursor-pointer"
+          >
+            Chi Tiết
+          </button>
+        </div>
       </td>
     </tr>
   );
@@ -444,6 +470,7 @@ function CoinTableComponent({
   selectedExchange,
   priceFlashMap = {},
   onSelectToken,
+  onOpenChart,
   formatUSD,
   currentPage,
   totalPages,
@@ -630,6 +657,7 @@ function CoinTableComponent({
                   selectedExchange={selectedExchange}
                   formatUSD={formatUSD}
                   onSelectToken={onSelectToken}
+                  onOpenChart={onOpenChart}
                   getExchangeHighlightClass={getExchangeHighlightClass}
                 />
               ))

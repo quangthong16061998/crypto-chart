@@ -25,13 +25,15 @@ import {
   TrendingDown,
   Zap,
   Flame,
+  BarChart3,
 } from 'lucide-react';
-import { TokenItem, TokenIcon } from '@/app/page';
+import { TokenItem, TokenIcon } from '@/components/TokenIcon';
 import { formatCryptoPrice } from '@/lib/priceFormatter';
 import { getCapTierAudit } from '@/lib/capTierEngine';
 import { CapTierModalSection } from './CapTierModalSection';
 import { CapBadge } from './CapBadge';
 import { analyzeMacroCoin } from '@/lib/macroFlowEngine';
+import { CoinDailyFlowChart } from './CoinDailyFlowChart';
 import type { CoinFlowResponse, RealtimeFlowEvent } from '@/app/api/coin-flow/route';
 
 interface CoinDetailRealtimeModalProps {
@@ -41,9 +43,10 @@ interface CoinDetailRealtimeModalProps {
   isWatched?: boolean;
   onToggleWatch?: (symbol: string) => void;
   onCompareCoin?: (symbol: string) => void;
+  initialTab?: ModalTab;
 }
 
-type ModalTab = 'REALTIME_10S' | 'LONG_TERM' | 'AUDIT_CAP';
+export type ModalTab = 'REALTIME_10S' | 'DAILY_CHART' | 'LONG_TERM' | 'AUDIT_CAP';
 type TapeFilter = 'ALL' | 'IN' | 'OUT' | 'LARGE';
 
 function formatCompactUSD(val: number): string {
@@ -68,8 +71,9 @@ export function CoinDetailRealtimeModal({
   isWatched = false,
   onToggleWatch,
   onCompareCoin,
+  initialTab = 'REALTIME_10S',
 }: CoinDetailRealtimeModalProps) {
-  const [activeTab, setActiveTab] = useState<ModalTab>('REALTIME_10S');
+  const [activeTab, setActiveTab] = useState<ModalTab>(initialTab);
   const [tapeFilter, setTapeFilter] = useState<TapeFilter>('ALL');
   const [flowData, setFlowData] = useState<CoinFlowResponse | null>(null);
   const [flowLoading, setFlowLoading] = useState(false);
@@ -117,9 +121,9 @@ export function CoinDetailRealtimeModal({
     setFlowData(null);
     prevNetRef.current = null;
     setCountdown(10);
-    setActiveTab('REALTIME_10S');
+    setActiveTab(initialTab);
     fetchRealtimeFlow(true);
-  }, [symbol, fetchRealtimeFlow]);
+  }, [symbol, initialTab, fetchRealtimeFlow]);
 
   // Đồng hồ đếm ngược 10 giây tự động gọi API mới
   useEffect(() => {
@@ -305,7 +309,7 @@ export function CoinDetailRealtimeModal({
 
           {/* INTERNAL NAVIGATION TABS */}
           <div className="mt-3.5 flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 bg-slate-950/90 p-1 rounded-xl border border-slate-800">
+            <div className="flex items-center gap-1.5 bg-slate-950/90 p-1 rounded-xl border border-slate-800 flex-wrap">
               <button
                 onClick={() => setActiveTab('REALTIME_10S')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
@@ -315,12 +319,23 @@ export function CoinDetailRealtimeModal({
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" />
-                <span>Dòng Tiền Realtime (10s)</span>
+                <span>Realtime (10s)</span>
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
                     activeTab === 'REALTIME_10S' ? 'bg-slate-950' : 'bg-emerald-400 animate-ping'
                   }`}
                 />
+              </button>
+              <button
+                onClick={() => setActiveTab('DAILY_CHART')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  activeTab === 'DAILY_CHART'
+                    ? 'bg-gradient-to-r from-emerald-500 to-cyan-400 text-slate-950 shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>Biểu Đồ Ngày 🐋🦈</span>
               </button>
               <button
                 onClick={() => setActiveTab('LONG_TERM')}
@@ -331,18 +346,18 @@ export function CoinDetailRealtimeModal({
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Dự Báo Dài Hạn & So Sánh</span>
+                <span>Dài Hạn & So Sánh</span>
               </button>
               <button
                 onClick={() => setActiveTab('AUDIT_CAP')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'AUDIT_CAP'
-                    ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow'
+                    ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white keep-white shadow'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
                 <Layers className="w-3.5 h-3.5" />
-                <span>Vốn Hóa & On-Chain</span>
+                <span>Vốn Hóa & Cap</span>
               </button>
             </div>
 
@@ -711,6 +726,17 @@ export function CoinDetailRealtimeModal({
                 </div>
               </div>
             </div>
+          )}
+
+          {/* ========================================================== */}
+          {/* TAB 1.5: BIỂU ĐỒ DÒNG TIỀN THEO NGÀY (VÀO XANH / RA ĐỎ + CÁ VOI & CÁ MẬP) */}
+          {/* ========================================================== */}
+          {activeTab === 'DAILY_CHART' && (
+            <CoinDailyFlowChart
+              lockedSymbol={token.symbol}
+              lockedPrice={livePrice}
+              compact
+            />
           )}
 
           {/* ========================================================== */}

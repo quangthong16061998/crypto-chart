@@ -16,7 +16,7 @@ import {
   TrendingUp,
   TrendingDown,
 } from 'lucide-react';
-import { TokenItem, TokenIcon } from '@/app/page';
+import { TokenItem, TokenIcon } from '@/components/TokenIcon';
 import { formatCryptoPrice } from '@/lib/priceFormatter';
 import { analyzeMacroCoin } from '@/lib/macroFlowEngine';
 

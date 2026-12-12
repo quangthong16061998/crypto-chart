@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 @layer base {
-  :root {
+  :root,
+  html.dark {
     --background: #07090e;
     --foreground: #f1f5f9;
     --card: #0c1017;
@@ -19,26 +20,278 @@
     --success: #00ff9d;
     --warning: #f59e0b;
   }
+
+  html.light {
+    --background: #f1f5f9;
+    --foreground: #0f172a;
+    --card: #ffffff;
+    --card-foreground: #0f172a;
+    --border: #cbd5e1;
+    --input: #e2e8f0;
+    --primary: #0284c7;
+    --primary-foreground: #ffffff;
+    --secondary: #e2e8f0;
+    --secondary-foreground: #0f172a;
+    --accent: #e0f2fe;
+    --accent-foreground: #0c4a6e;
+    --destructive: #e11d48;
+    --destructive-foreground: #ffffff;
+    --success: #059669;
+    --warning: #d97706;
+  }
 }
 
 body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow-x: hidden;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+html.dark body {
   background-color: #07090e;
   color: #f1f5f9;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  overflow-x: hidden;
-  background-image: 
+  background-image:
     radial-gradient(circle at 50% 0%, rgba(0, 240, 255, 0.05) 0%, transparent 50%),
     radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.04) 0%, transparent 40%),
     radial-gradient(circle at 15% 50%, rgba(0, 255, 157, 0.03) 0%, transparent 40%);
   background-attachment: fixed;
 }
 
-/* Hiệu ứng Glassmorphism Cyberpunk */
+html.light body {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(14, 165, 233, 0.09) 0%, transparent 45%),
+    radial-gradient(circle at 85% 10%, rgba(16, 185, 129, 0.08) 0%, transparent 42%),
+    radial-gradient(circle at 50% 100%, rgba(99, 102, 241, 0.06) 0%, transparent 45%);
+  background-attachment: fixed;
+}
+
+/* ============================================================================
+   CRISP DAYLIGHT (LIGHT MODE) COMPREHENSIVE TERMINAL THEME SYSTEM
+   Đảm bảo 100% bề mặt, chữ, viền, bảng, modal, input sắc nét & tương phản chuẩn
+   ============================================================================ */
+html.light .min-h-screen {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+/* Header & Navigation Bar in Light Mode */
+html.light header {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 4px 24px -6px rgba(15, 23, 42, 0.08) !important;
+}
+
+html.light header nav {
+  background-color: rgba(248, 250, 252, 0.96) !important;
+  border-color: #e2e8f0 !important;
+}
+
+html.light footer {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+}
+
+/* Surfaces: Dark Panels -> Crisp White Elevated Cards */
+html.light [class*="bg-[#0"],
+html.light [class*="bg-[#1"],
+html.light [class*="bg-slate-900"] {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+html.light [class*="bg-slate-950"] {
+  background-color: #f8fafc !important;
+}
+
+html.light [class*="bg-slate-800"] {
+  background-color: #e2e8f0 !important;
+}
+
+html.light [class*="hover:bg-slate-800"]:hover,
+html.light [class*="hover:bg-slate-900"]:hover {
+  background-color: #e2e8f0 !important;
+}
+
+/* Gradient panels in Light Mode -> Clean subtle tinted white surfaces */
+html.light [class*="from-[#0"],
+html.light [class*="from-[#1"],
+html.light [class*="from-slate-9"],
+html.light [class*="to-slate-9"],
+html.light [class*="via-[#0"],
+html.light [class*="via-slate-9"] {
+  --tw-gradient-from: #ffffff !important;
+  --tw-gradient-via: #f8fafc !important;
+  --tw-gradient-to: #f1f5f9 !important;
+  background-image: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%) !important;
+}
+
+html.light [class*="from-emerald-950"],
+html.light [class*="bg-emerald-950"] {
+  background-color: #ecfdf5 !important;
+  background-image: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%) !important;
+}
+
+html.light [class*="from-rose-950"],
+html.light [class*="bg-rose-950"] {
+  background-color: #fff1f2 !important;
+  background-image: linear-gradient(135deg, #fff1f2 0%, #ffffff 100%) !important;
+}
+
+html.light [class*="from-cyan-950"],
+html.light [class*="bg-cyan-950"] {
+  background-color: #ecfeff !important;
+  background-image: linear-gradient(135deg, #ecfeff 0%, #ffffff 100%) !important;
+}
+
+html.light [class*="from-indigo-950"],
+html.light [class*="bg-indigo-950"],
+html.light [class*="from-violet-950"],
+html.light [class*="bg-violet-950"] {
+  background-color: #eef2ff !important;
+  background-image: linear-gradient(135deg, #eef2ff 0%, #ffffff 100%) !important;
+}
+
+html.light [class*="from-amber-950"],
+html.light [class*="bg-amber-950"],
+html.light [class*="bg-orange-950"] {
+  background-color: #fffbeb !important;
+  background-image: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%) !important;
+}
+
+/* Preserve vibrant active buttons & badges */
+html.light [class*="bg-cyan-500"]:not([class*="bg-cyan-500/"]),
+html.light [class*="bg-emerald-500"]:not([class*="bg-emerald-500/"]),
+html.light [class*="bg-rose-500"]:not([class*="bg-rose-500/"]),
+html.light [class*="bg-amber-400"]:not([class*="bg-amber-400/"]),
+html.light [class*="bg-amber-500"]:not([class*="bg-amber-500/"]),
+html.light [class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]) {
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.16);
+}
+
+/* Borders & Dividers in Light Mode */
+html.light [class*="border-slate-800"],
+html.light [class*="border-slate-700"] {
+  border-color: #cbd5e1 !important;
+}
+
+html.light [class*="divide-slate-800"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0 !important;
+}
+
+html.light [class*="border-emerald-900"],
+html.light [class*="border-emerald-800"] {
+  border-color: #a7f3d0 !important;
+}
+
+html.light [class*="border-rose-900"],
+html.light [class*="border-rose-800"] {
+  border-color: #fecdd3 !important;
+}
+
+/* High-Contrast Typography in Light Mode */
+html.light .text-white:not(.keep-white):not([class*="bg-rose-500"]):not([class*="bg-rose-600"]):not([class*="bg-emerald-600"]):not([class*="bg-indigo-500"]):not([class*="bg-indigo-600"]):not([class*="bg-violet-600"]):not([class*="bg-sky-600"]):not([class*="from-indigo-500"]):not([class*="from-rose-600"]):not([class*="from-amber-400"]):not([class*="from-cyan-600"]) {
+  color: #0f172a !important;
+}
+
+html.light .text-slate-100:not(.keep-white),
+html.light .text-slate-200:not(.keep-white) {
+  color: #0f172a !important;
+}
+
+html.light .text-slate-300 {
+  color: #334155 !important;
+}
+
+html.light .text-slate-400 {
+  color: #475569 !important;
+}
+
+html.light .text-slate-500 {
+  color: #64748b !important;
+}
+
+html.light .text-slate-600 {
+  color: #475569 !important;
+}
+
+/* Semantic Accent Colors calibrated for crisp contrast on white */
+html.light .text-cyan-200,
+html.light .text-cyan-300,
+html.light .text-cyan-400 {
+  color: #0369a1 !important;
+}
+
+html.light .text-sky-300,
+html.light .text-sky-400 {
+  color: #0284c7 !important;
+}
+
+html.light .text-emerald-200,
+html.light .text-emerald-300,
+html.light .text-emerald-400 {
+  color: #047857 !important;
+}
+
+html.light .text-rose-200,
+html.light .text-rose-300,
+html.light .text-rose-400 {
+  color: #be123c !important;
+}
+
+html.light .text-amber-200,
+html.light .text-amber-300,
+html.light .text-amber-400 {
+  color: #b45309 !important;
+}
+
+html.light .text-orange-200,
+html.light .text-orange-300,
+html.light .text-orange-400 {
+  color: #c2410c !important;
+}
+
+html.light .text-indigo-200,
+html.light .text-indigo-300,
+html.light .text-indigo-400,
+html.light .text-violet-300,
+html.light .text-violet-400 {
+  color: #4338ca !important;
+}
+
+/* Inputs & Selects in Light Mode */
+html.light input,
+html.light select,
+html.light textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light input::placeholder {
+  color: #64748b !important;
+}
+
+/* Modal Backdrop in Light Mode */
+html.light .bg-black\/80 {
+  background-color: rgba(15, 23, 42, 0.52) !important;
+}
+
+/* Hiệu ứng Glassmorphism */
 .glass-panel {
   background: rgba(12, 16, 23, 0.75);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+html.light .glass-panel {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.1);
 }
 
 .glass-panel-glow {
@@ -47,6 +300,12 @@ body {
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(0, 240, 255, 0.2);
   box-shadow: 0 0 25px -5px rgba(0, 240, 255, 0.12);
+}
+
+html.light .glass-panel-glow {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(2, 132, 199, 0.25);
+  box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.12);
 }
 
 .cyber-card {
@@ -65,13 +324,22 @@ body {
 .neon-glow-cyan {
   text-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
 }
+html.light .neon-glow-cyan {
+  text-shadow: none;
+}
 
 .neon-glow-green {
   text-shadow: 0 0 10px rgba(0, 255, 157, 0.6);
 }
+html.light .neon-glow-green {
+  text-shadow: none;
+}
 
 .neon-glow-red {
   text-shadow: 0 0 10px rgba(255, 51, 102, 0.6);
+}
+html.light .neon-glow-red {
+  text-shadow: none;
 }
 
 /* Ticker Marquee Animation */
@@ -97,16 +365,24 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #07090e;
+  background: var(--background);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #334155;
   border-radius: 3px;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: #94a3b8;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: #00f0ff;
+}
+
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: #0284c7;
 }
 
 /* Radar Ping Animation */
@@ -125,14 +401,11 @@ body {
   backface-visibility: hidden;
 }
 
-/* Off-screen rendering optimization: Skips styling and layout for off-screen DOM until scrolled near */
 .content-visibility-auto {
   content-visibility: auto;
   contain-intrinsic-size: 0 400px;
 }
 
-/* Optimize table and card rendering */
 .table-optimized {
   contain: layout style paint;
 }
-

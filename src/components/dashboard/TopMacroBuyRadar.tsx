@@ -32,7 +32,7 @@ import {
   Scale,
   Star
 } from 'lucide-react';
-import { TokenItem, TokenIcon } from '@/app/page';
+import { TokenItem, TokenIcon } from '@/components/TokenIcon';
 import { CapBadge } from './CapBadge';
 import { formatCryptoPrice } from '@/lib/priceFormatter';
 import {

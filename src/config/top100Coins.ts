@@ -1,4 +1,4 @@
-import { TokenItem } from '@/app/page';
+import { TokenItem } from '@/components/TokenIcon';
 import { getDecimalsForPrice } from '@/lib/priceFormatter';
 
 export const RAW_TOP_100_DEFS = [

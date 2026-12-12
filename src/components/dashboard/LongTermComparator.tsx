@@ -13,7 +13,7 @@ import {
   CheckCircle2,
   AlertTriangle,
 } from 'lucide-react';
-import { TokenIcon } from '@/app/page';
+import { TokenIcon } from '@/components/TokenIcon';
 import { formatCryptoPrice } from '@/lib/priceFormatter';
 import {
   MacroCoinAnalysis,
