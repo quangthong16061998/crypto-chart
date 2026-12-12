@@ -8,8 +8,8 @@ import { generateSimulatedWhaleTx } from "@/lib/mockData";
  * Trả về danh sách giao dịch cá mập gần nhất và hỗ trợ tạo giao dịch realtime mô phỏng
  */
 export async function GET(request: Request) {
+  await connection();
   try {
-    await connection();
     const { searchParams } = new URL(request.url);
     const action = searchParams.get("action");
 

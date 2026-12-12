@@ -47,6 +47,7 @@ interface WhaleFlowRadarProps {
   lastUpdated?: number | null;
   onRefresh?: () => void;
   loading?: boolean;
+  showEtfTracker?: boolean;
 }
 
 export type RadarSortOption = 'NET_FLOW_DESC' | 'NET_FLOW_ASC' | 'VOLUME_DESC' | 'CHANGE_DESC' | 'SPOT_SCORE_DESC';
@@ -205,6 +206,7 @@ function WhaleFlowRadarComponent({
   lastUpdated,
   onRefresh,
   loading = false,
+  showEtfTracker = false,
 }: WhaleFlowRadarProps) {
   const [displayLimit, setDisplayLimit] = useState<number>(10); // 10 | 25 | 50 | 100
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
@@ -377,8 +379,8 @@ function WhaleFlowRadarComponent({
         </div>
       </div>
 
-      {/* 2. DÒNG TIỀN VÀO ETF HÔM NAY (INSTITUTIONAL SPOT ETF & MULTI-EXCHANGE DATA) */}
-      <EtfFlowTracker onSelectToken={handleSelectEtfToken} />
+      {/* 2. DÒNG TIỀN VÀO ETF HÔM NAY (Chỉ hiển thị khi bật showEtfTracker) */}
+      {showEtfTracker && <EtfFlowTracker onSelectToken={handleSelectEtfToken} />}
 
       {/* 3. Macro Market Summary Banner (Tổng quan áp lực thị trường toàn diện) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-gradient-to-r from-slate-950/90 via-[#0C1222] to-slate-950/90 border border-slate-800 text-xs">

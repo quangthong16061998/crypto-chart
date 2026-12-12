@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   TrendingUp,
   TrendingDown,
@@ -27,7 +27,10 @@ import {
   Table as TableIcon,
   CheckCircle2,
   AlertTriangle,
-  Coins
+  Coins,
+  Globe,
+  Scale,
+  Star
 } from 'lucide-react';
 import { TokenItem, TokenIcon } from '@/app/page';
 import { CapBadge } from './CapBadge';
@@ -37,12 +40,18 @@ import {
   analyzeMacroCoin,
   getMacroRankings
 } from '@/lib/macroFlowEngine';
+import { LongTermComparator } from './LongTermComparator';
 
 interface TopMacroBuyRadarProps {
   tokens: TokenItem[];
   onSelectToken?: (token: TokenItem) => void;
   onSelectSymbol?: (symbol: string) => void;
   formatUSD?: (price: number) => string;
+  externalEtfFlowMap?: Record<string, number>;
+  compareSymbols?: string[];
+  onChangeCompareSymbols?: (symbols: string[]) => void;
+  watchlist?: string[];
+  onToggleWatch?: (symbol: string) => void;
 }
 
 // Master view modes
@@ -77,6 +86,9 @@ interface MacroSplitCoinCardProps {
   variant: 'BUY' | 'AVOID';
   onSelect: (item: MacroCoinAnalysis) => void;
   formatPriceFn: (price: number) => string;
+  onAddCompare?: (symbol: string) => void;
+  isWatched?: boolean;
+  onToggleWatch?: (symbol: string) => void;
 }
 
 const MacroSplitCoinCard = React.memo(function MacroSplitCoinCard({
@@ -85,6 +97,9 @@ const MacroSplitCoinCard = React.memo(function MacroSplitCoinCard({
   variant,
   onSelect,
   formatPriceFn,
+  onAddCompare,
+  isWatched,
+  onToggleWatch,
 }: MacroSplitCoinCardProps) {
   const p = item.prediction;
   const f = item.flow;
@@ -224,6 +239,68 @@ const MacroSplitCoinCard = React.memo(function MacroSplitCoinCard({
         </div>
       </div>
 
+      {/* Row 2.5: ĐỐI SOÁT ĐA SÀN REALTIME (Binance • OKX • Bybit • Coinbase • Gate) */}
+      {item.multiExchange && item.multiExchange.quotes && item.multiExchange.quotes.length > 0 && (
+        <div className="my-2 p-2 rounded-xl bg-slate-950/85 border border-slate-800/80 space-y-1.5 shadow-inner">
+          <div className="flex items-center justify-between text-[9.5px] font-mono">
+            <span className="flex items-center gap-1.5 text-slate-300 font-bold uppercase tracking-wider">
+              <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>ĐỐI SOÁT {item.multiExchange.exchangeCount} SÀN:</span>
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span className={`px-1.5 py-0.2 rounded border font-extrabold text-[9px] ${
+                item.multiExchange.spreadPct <= 0.4
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+              }`}>
+                Spread: {item.multiExchange.spreadPct}%
+              </span>
+              {item.multiExchange.arbitrageLeader && (
+                <span className="px-1.5 py-0.2 rounded border bg-cyan-500/15 text-cyan-300 border-cyan-500/30 text-[9px] font-bold">
+                  Top: {item.multiExchange.arbitrageLeader}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Grid giá từng sàn */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[9.5px] font-mono">
+            {item.multiExchange.quotes.slice(0, 4).map((q) => (
+              <div
+                key={q.exchange}
+                className="p-1 rounded-lg bg-slate-900/90 border border-slate-800/70 flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between text-[8px] text-slate-400">
+                  <span className="font-semibold">{q.exchange}</span>
+                  {q.status === 'PREMIUM' && <span className="text-emerald-400 font-bold text-[7.5px]">+Prem</span>}
+                  {q.status === 'DISCOUNT' && <span className="text-rose-400 font-bold text-[7.5px]">-Disc</span>}
+                </div>
+                <div className="font-bold text-slate-100 truncate mt-0.5">
+                  {formatPriceFn(q.price)}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Dòng trạng thái đồng thuận đa sàn */}
+          <div className="flex items-center justify-between text-[9px] font-mono px-0.5 text-slate-400 pt-0.5">
+            <span className="truncate flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0" />
+              <strong className={isBuy ? 'text-emerald-300' : 'text-rose-300'}>
+                {item.multiExchange.consensusScore}
+              </strong>
+            </span>
+            {item.multiExchange.coinbasePremiumPct !== undefined && (
+              <span className="text-[8.5px] text-slate-400 shrink-0">
+                Coinbase: <strong className={item.multiExchange.coinbasePremiumPct >= 0 ? 'text-emerald-400' : 'text-slate-300'}>
+                  {item.multiExchange.coinbasePremiumPct >= 0 ? `+${item.multiExchange.coinbasePremiumPct}%` : `${item.multiExchange.coinbasePremiumPct}%`}
+                </strong>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Row 3: Hộp Dự Báo Tăng/Giảm Phân Rõ NGẮN HẠN vs DÀI HẠN */}
       <div className={`p-2.5 rounded-xl border space-y-2 ${
         isBuy ? 'bg-slate-950/90 border-cyan-900/40' : 'bg-slate-950/90 border-rose-900/40'
@@ -284,14 +361,40 @@ const MacroSplitCoinCard = React.memo(function MacroSplitCoinCard({
           </div>
         </div>
 
-        {/* Luận điểm tóm tắt on-chain */}
-        <p className="text-[10.5px] text-slate-400 leading-relaxed font-sans line-clamp-2 group-hover:line-clamp-none transition-all">
-          {isBuy ? '🟢' : '🔴'} <strong className="text-slate-300 font-semibold">{isBuy ? 'Luận điểm gom:' : 'Lý do né xả:'}</strong> {p.analysisReason}
-        </p>
+        {/* Thông báo dự báo dài hạn: SAU NÀY SẼ TĂNG HAY GIẢM & NÊN MUA CÁI NÀO HƠN */}
+        <div
+          className={`p-2.5 rounded-lg border space-y-1.5 text-[11px] font-sans ${
+            isBuy
+              ? 'bg-emerald-950/25 border-emerald-500/30'
+              : 'bg-rose-950/25 border-rose-500/30'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span
+              className={`font-extrabold text-[10.5px] font-mono ${
+                isBuy ? 'text-emerald-300' : 'text-rose-300'
+              }`}
+            >
+              {p.futureOutlookBadge}
+            </span>
+            <span className="text-[10px] font-mono text-slate-300 bg-slate-900/90 px-1.5 py-0.5 rounded border border-slate-700/80">
+              An toàn: <strong className="text-cyan-300">{p.longTermSafetyScore}/100</strong>
+            </span>
+          </div>
+          <p className="text-slate-200 font-semibold leading-snug">
+            {p.futureOutlookHeadline}
+          </p>
+          <p className="text-[10.5px] text-slate-300/90 leading-relaxed">
+            {p.futureOutlookNotice}
+          </p>
+          <div className="pt-1.5 border-t border-slate-800/70 text-[10.5px] text-cyan-200/95 leading-relaxed">
+            {p.shouldBuyComparison}
+          </div>
+        </div>
       </div>
 
-      {/* Row 4: Kế hoạch vào lệnh hoặc Vùng cảnh báo an toàn */}
-      <div className="pt-2 flex items-center justify-between gap-2 text-[10.5px] font-mono border-t border-slate-800/60">
+      {/* Row 4: Kế hoạch vào lệnh + So sánh + Watchlist + Chi tiết Live 10s */}
+      <div className="pt-2.5 flex items-center justify-between gap-2 text-[10.5px] font-mono border-t border-slate-800/60 flex-wrap">
         <div className="flex items-center gap-1.5 truncate">
           {isBuy ? (
             <>
@@ -306,20 +409,51 @@ const MacroSplitCoinCard = React.memo(function MacroSplitCoinCard({
           )}
         </div>
 
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(item);
-          }}
-          className={`px-2 py-0.8 rounded-lg font-bold text-[11px] transition-all flex items-center gap-1 shrink-0 whitespace-nowrap border ${
-            isBuy
-              ? 'bg-cyan-500/10 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border-cyan-500/30'
-              : 'bg-rose-500/10 hover:bg-rose-500 text-rose-300 hover:text-white border-rose-500/30'
-          }`}
-        >
-          <span>Chi Tiết</span>
-          <ExternalLink className="w-3 h-3" />
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onToggleWatch && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleWatch(item.symbol);
+              }}
+              title={isWatched ? 'Bỏ theo dõi' : 'Lưu vào Watchlist'}
+              className={`p-1 rounded-lg border transition-colors cursor-pointer ${
+                isWatched
+                  ? 'bg-amber-500/20 border-amber-400/50 text-amber-300'
+                  : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-amber-300'
+              }`}
+            >
+              <Star className={`w-3 h-3 ${isWatched ? 'fill-amber-400' : ''}`} />
+            </button>
+          )}
+          {onAddCompare && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onAddCompare(item.symbol);
+              }}
+              title={`Đưa ${item.symbol} vào bảng so sánh dài hạn`}
+              className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-indigo-500/20 text-slate-300 hover:text-cyan-300 border border-slate-700 hover:border-cyan-500/40 font-bold text-[10.5px] flex items-center gap-1 transition-all cursor-pointer"
+            >
+              <Scale className="w-3 h-3" />
+              <span>So sánh</span>
+            </button>
+          )}
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(item);
+            }}
+            className={`px-2 py-1 rounded-lg font-bold text-[10.5px] transition-all flex items-center gap-1 shrink-0 whitespace-nowrap border cursor-pointer ${
+              isBuy
+                ? 'bg-cyan-500/10 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border-cyan-500/30'
+                : 'bg-rose-500/10 hover:bg-rose-500 text-rose-300 hover:text-white border-rose-500/30'
+            }`}
+          >
+            <span>Live 10s</span>
+            <ExternalLink className="w-3 h-3" />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -333,18 +467,70 @@ export function TopMacroBuyRadar({
   onSelectToken,
   onSelectSymbol,
   formatUSD = formatCryptoPrice,
+  externalEtfFlowMap,
+  compareSymbols: propCompareSymbols,
+  onChangeCompareSymbols,
+  watchlist = [],
+  onToggleWatch,
 }: TopMacroBuyRadarProps) {
   const [masterMode, setMasterMode] = useState<MasterViewMode>('split');
   const [buySubTab, setBuySubTab] = useState<BuySubTab>('ALL_BUY');
   const [avoidSubTab, setAvoidSubTab] = useState<AvoidSubTab>('ALL_AVOID');
   const [searchQuery, setSearchQuery] = useState('');
-  const [spotOnly, setSpotOnly] = useState<boolean>(true); // Lọc sạch coin chỉ có futures, tập trung 100% vào coin SPOT
-  const [limitPerColumn, setLimitPerColumn] = useState<number>(6); // 6 | 12 | 24
+  const [spotOnly, setSpotOnly] = useState<boolean>(true);
+  const [limitPerColumn, setLimitPerColumn] = useState<number>(6);
+  const [localEtfFlowMap, setLocalEtfFlowMap] = useState<Record<string, number>>({});
+  const [localCompareSymbols, setLocalCompareSymbols] = useState<string[]>(['BTC', 'ETH', 'SOL']);
 
-  // Tính toán rankings bằng engine với cờ spotOnly
+  const compareSymbols = propCompareSymbols ?? localCompareSymbols;
+  const setCompareSymbols = onChangeCompareSymbols ?? setLocalCompareSymbols;
+  const etfFlowMap = externalEtfFlowMap ?? localEtfFlowMap;
+
+  const handleAddToCompare = useCallback(
+    (sym: string) => {
+      const upper = sym.toUpperCase();
+      if (compareSymbols.includes(upper)) return;
+      const next = [upper, ...compareSymbols.slice(0, 2)];
+      setCompareSymbols(next);
+    },
+    [compareSymbols, setCompareSymbols]
+  );
+
+  // Chỉ tự gọi API nếu parent chưa truyền externalEtfFlowMap
+  useEffect(() => {
+    if (externalEtfFlowMap) return;
+    let isMounted = true;
+    async function loadEtfFlows() {
+      try {
+        const res = await fetch('/api/etf-flows', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.success && Array.isArray(json.items)) {
+            const map: Record<string, number> = {};
+            json.items.forEach((item: any) => {
+              if (item.symbol) {
+                map[item.symbol.toUpperCase()] = item.netFlowMillions ?? 0;
+              }
+            });
+            if (isMounted) setLocalEtfFlowMap(map);
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load live ETF flows in TopMacroBuyRadar:', err);
+      }
+    }
+    loadEtfFlows();
+    const interval = setInterval(loadEtfFlows, 30000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [externalEtfFlowMap]);
+
+  // Tính toán rankings bằng engine với cờ spotOnly và dòng tiền ETF live
   const rankings = useMemo(() => {
-    return getMacroRankings(tokens, undefined, { spotOnly });
-  }, [tokens, spotOnly]);
+    return getMacroRankings(tokens, etfFlowMap, { spotOnly });
+  }, [tokens, etfFlowMap, spotOnly]);
 
   // Danh sách NÊN MUA theo subtab
   const buyList = useMemo(() => {
@@ -356,7 +542,7 @@ export function TopMacroBuyRadar({
     } else if (buySubTab === 'LONG_ALPHA') {
       list = rankings.topLongTermAlpha;
     } else if (buySubTab === 'ETF_INFLOW') {
-      list = rankings.topOverall.filter((c) => (c.etfNetFlowMillions ?? 0) > 0 || ['BTC', 'ETH', 'SOL', 'XRP'].includes(c.symbol));
+      list = rankings.topOverall.filter((c) => (c.etfNetFlowMillions ?? 0) > 0);
     }
 
     if (spotOnly) {
@@ -414,7 +600,16 @@ export function TopMacroBuyRadar({
   const { buySentimentPct, avoidSentimentPct, totalBuyFlowUSD, totalAvoidFlowUSD } = rankings.stats;
 
   return (
-    <div className="rounded-2xl bg-[#080C16]/95 border border-slate-800 shadow-2xl p-4 sm:p-6 backdrop-blur-xl space-y-5 content-visibility-auto">
+    <div className="space-y-5">
+      {/* 0. SO SÁNH ĐỐI ĐẦU DÀI HẠN: NÊN MUA ĐỒNG NÀO HƠN? */}
+      <LongTermComparator
+        allCoins={rankings.allCoins}
+        selectedSymbols={compareSymbols}
+        onChangeSymbols={setCompareSymbols}
+        onSelectSymbol={(sym) => onSelectSymbol?.(sym)}
+      />
+
+      <div className="rounded-2xl bg-[#080C16]/95 border border-slate-800 shadow-2xl p-4 sm:p-6 backdrop-blur-xl space-y-5">
       {/* 1. Header with Title & Multi-API Badge */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between pb-4 border-b border-slate-800/80 gap-4">
         <div>
@@ -433,11 +628,11 @@ export function TopMacroBuyRadar({
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-              REALTIME BINANCE & ON-CHAIN MATRIX
+              REALTIME 5 SÀN (BINANCE • OKX • BYBIT • COINBASE • GATE) & ON-CHAIN
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-1.5 max-w-4xl leading-relaxed">
-            Hệ thống phân tách đối trọng rõ rệt giữa <strong>TOP NÊN MUA GOM</strong> (Dòng tiền vào bùng nổ, ví lạnh tích lũy) và <strong>TOP NÊN TRÁNH</strong> (Áp lực nạp sàn xả tháo chạy) qua 4 khung thời gian 24H • 7D • 30D • All-Time.
+            Hệ thống đối soát chéo giá, khối lượng và dòng tiền Taker Orderflow từ <strong>5 sàn giao dịch lớn nhất thế giới</strong> (Binance, OKX, Bybit, Coinbase, Gate.io) qua 4 khung thời gian 24H • 7D • 30D • All-Time để phân định dứt khoát 1:1 giữa <strong>TOP NÊN MUA GOM</strong> và <strong>TOP NÊN TRÁNH</strong>.
           </p>
         </div>
 
@@ -665,9 +860,21 @@ export function TopMacroBuyRadar({
             {/* Danh sách Card Cột Mua */}
             <div className="space-y-3.5">
               {displayedBuyList.length === 0 ? (
-                <div className="py-12 text-center text-slate-500 bg-slate-950/40 rounded-xl border border-slate-800/60">
-                  <p className="text-xs font-semibold text-slate-400">Không có đồng coin nào thỏa mãn bộ lọc mua</p>
-                </div>
+                searchQuery.trim() && displayedAvoidList.length > 0 ? (
+                  <div className="py-8 px-4 text-center rounded-xl bg-slate-950/60 border border-rose-500/30 text-xs space-y-2">
+                    <div className="flex items-center justify-center gap-1.5 font-bold text-rose-400">
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                      <span>{searchQuery.toUpperCase()} THUỘC MỤC "TOP NÊN TRÁNH"</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 max-w-sm mx-auto leading-relaxed">
+                      Đồng coin này đang chịu áp lực xả CEX hoặc rủi ro điều chỉnh nên hệ thống phân loại dứt khoát sang cột cảnh báo. Xem phân tích chi tiết ở cột bên phải 👉
+                    </p>
+                  </div>
+                ) : (
+                  <div className="py-12 text-center text-slate-500 bg-slate-950/40 rounded-xl border border-slate-800/60">
+                    <p className="text-xs font-semibold text-slate-400">Không có đồng coin nào thỏa mãn bộ lọc mua</p>
+                  </div>
+                )
               ) : (
                 displayedBuyList.map((item, idx) => (
                   <MacroSplitCoinCard
@@ -677,6 +884,9 @@ export function TopMacroBuyRadar({
                     variant="BUY"
                     onSelect={handleSelectCoin}
                     formatPriceFn={formatUSD}
+                    onAddCompare={handleAddToCompare}
+                    isWatched={watchlist.includes(item.symbol)}
+                    onToggleWatch={onToggleWatch}
                   />
                 ))
               )}
@@ -738,9 +948,21 @@ export function TopMacroBuyRadar({
             {/* Danh sách Card Cột Né */}
             <div className="space-y-3.5">
               {displayedAvoidList.length === 0 ? (
-                <div className="py-12 text-center text-slate-500 bg-slate-950/40 rounded-xl border border-slate-800/60">
-                  <p className="text-xs font-semibold text-slate-400">Không có đồng coin nào nằm trong danh sách né</p>
-                </div>
+                searchQuery.trim() && displayedBuyList.length > 0 ? (
+                  <div className="py-8 px-4 text-center rounded-xl bg-slate-950/60 border border-emerald-500/30 text-xs space-y-2">
+                    <div className="flex items-center justify-center gap-1.5 font-bold text-emerald-400">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>{searchQuery.toUpperCase()} ĐẠT TIÊU CHUẨN "TOP NÊN MUA GOM"</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 max-w-sm mx-auto leading-relaxed">
+                      Đồng coin này có dòng tiền rút ví lạnh tích lũy mạnh và chỉ số an toàn. Đã được hiển thị chi tiết ở cột Nên Mua bên trái 👈
+                    </p>
+                  </div>
+                ) : (
+                  <div className="py-12 text-center text-slate-500 bg-slate-950/40 rounded-xl border border-slate-800/60">
+                    <p className="text-xs font-semibold text-slate-400">Không có đồng coin nào nằm trong danh sách né</p>
+                  </div>
+                )
               ) : (
                 displayedAvoidList.map((item, idx) => (
                   <MacroSplitCoinCard
@@ -750,6 +972,9 @@ export function TopMacroBuyRadar({
                     variant="AVOID"
                     onSelect={handleSelectCoin}
                     formatPriceFn={formatUSD}
+                    onAddCompare={handleAddToCompare}
+                    isWatched={watchlist.includes(item.symbol)}
+                    onToggleWatch={onToggleWatch}
                   />
                 ))
               )}
@@ -789,7 +1014,7 @@ export function TopMacroBuyRadar({
                 .map((item, index) => {
                   const p = item.prediction;
                   const f = item.flow;
-                  const isCoinBuy = p.actionSignal === 'STRONG_BUY' || p.actionSignal === 'DCA_ACCUMULATE' || p.shortTermTrend === 'STRONG_BULLISH';
+                  const isCoinBuy = p.verdict === 'BUY';
                   return (
                     <tr
                       key={item.id}
@@ -829,9 +1054,16 @@ export function TopMacroBuyRadar({
                       </td>
                       <td className="py-3 px-3 font-mono font-bold text-white">
                         <div>{formatUSD(item.currentPrice)}</div>
-                        <span className={`text-[10px] ${item.priceChange24h >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          {item.priceChange24h >= 0 ? '+' : ''}{item.priceChange24h}%
-                        </span>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className={`text-[10px] ${item.priceChange24h >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                            {item.priceChange24h >= 0 ? '+' : ''}{item.priceChange24h}%
+                          </span>
+                          {item.multiExchange && (
+                            <span className="text-[8.5px] px-1 rounded bg-slate-900 border border-slate-800 text-cyan-300 font-normal">
+                              Spr {item.multiExchange.spreadPct}%
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className={`py-3 px-3 font-mono font-bold ${f.net24hUSD >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                         {formatMillionBillion(f.net24hUSD)}
@@ -884,6 +1116,7 @@ export function TopMacroBuyRadar({
           </table>
         </div>
       )}
+      </div>
     </div>
   );
 }

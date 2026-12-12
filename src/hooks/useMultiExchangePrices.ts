@@ -5,6 +5,8 @@ export interface ExchangePrices {
   binance?: number;
   okx?: number;
   coinbase?: number;
+  bybit?: number;
+  gate?: number;
   dexAvg?: number;
   globalAvg: number;
   change24h: number;
@@ -13,6 +15,12 @@ export interface ExchangePrices {
   inflowUSD?: number;
   outflowUSD?: number;
   netFlowUSD?: number;
+  arbitrageLeader?: string;
+  coinbasePremiumPct?: number;
+  consensusScore?: string;
+  exchangeCount?: number;
+  volumeBreakdown?: Record<string, number>;
+  isMultiExchangeVerified?: boolean;
 }
 
 export interface CoinMappingItem {
