@@ -40,7 +40,6 @@ export async function fetchMarketCoins(): Promise<Coin[]> {
     const res = await fetch(url.toString(), {
       headers,
       signal: controller.signal,
-      next: { revalidate: 60 },
     });
     clearTimeout(timeoutId);
 
@@ -132,7 +131,6 @@ export async function fetchFearAndGreed(): Promise<FearAndGreedData> {
 
     const res = await fetch("https://api.alternative.me/fng/?limit=1", {
       signal: controller.signal,
-      next: { revalidate: 300 }, // Cache 5 phút
     });
     clearTimeout(timeoutId);
 
@@ -165,7 +163,7 @@ export async function fetchWhaleTransactions(): Promise<WhaleTransaction[]> {
       const startSec = nowSec - 3600 * 4; // 4 tiếng trước
       const url = `https://api.whale-alert.io/v1/transactions?api_key=${apiKey}&min_value=1000000&start=${startSec}&limit=20`;
 
-      const res = await fetch(url, { next: { revalidate: 60 } });
+      const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
         if (data.transactions && Array.isArray(data.transactions)) {
